@@ -65,16 +65,34 @@ install(TARGETS MaNGOSPatcher RUNTIME DESTINATION .)
 # the WoW directory and run. (qt_generate_deploy_app_script uses Qt's bin/ +
 # plugins/ install layout, which assumes the exe lives in bin/; our exe is at
 # the prefix root, so we run windeployqt on it directly instead.)
+# This is a plain Fusion-styled Widgets app: no OpenGL, no Direct3D/RHI, no
+# networking, no SVG or image loading. Trim windeployqt to the minimal runtime
+# so the install folder stays small and flat:
+#   --no-opengl-sw           drop opengl32sw.dll (~20 MB software GL fallback)
+#   --no-system-d3d-compiler drop D3Dcompiler_47.dll
+#   --skip-plugin-types ...  drop every plugin folder except platforms/, which
+#                            also stops Qt6Network/Qt6Svg being pulled in
+# The D3D12 RHI shader compilers (dxcompiler.dll/dxil.dll) have no skip flag, so
+# they are deleted afterwards. Net result: MaNGOSPatcher.exe, Qt6Core/Gui/
+# Widgets.dll, icuuc.dll, and platforms/qwindows.dll.
 if(WINDEPLOYQT_EXE)
     install(CODE "
         message(STATUS \"Deploying Qt runtime into \${CMAKE_INSTALL_PREFIX}\")
         execute_process(
-            COMMAND \"${WINDEPLOYQT_EXE}\" --no-translations --no-compiler-runtime
+            COMMAND \"${WINDEPLOYQT_EXE}\"
+                    --no-translations --no-compiler-runtime
+                    --no-opengl-sw --no-system-d3d-compiler
+                    --skip-plugin-types generic,iconengines,imageformats,networkinformation,tls,styles
                     \"\${CMAKE_INSTALL_PREFIX}/MaNGOSPatcher.exe\"
             RESULT_VARIABLE _mp_deploy_result)
         if(NOT _mp_deploy_result EQUAL 0)
             message(FATAL_ERROR \"windeployqt failed with exit code \${_mp_deploy_result}\")
         endif()
+        file(REMOVE
+            \"\${CMAKE_INSTALL_PREFIX}/dxcompiler.dll\"
+            \"\${CMAKE_INSTALL_PREFIX}/dxil.dll\"
+            \"\${CMAKE_INSTALL_PREFIX}/opengl32sw.dll\"
+            \"\${CMAKE_INSTALL_PREFIX}/D3Dcompiler_47.dll\")
     ")
 endif()
 

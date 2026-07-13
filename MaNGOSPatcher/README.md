@@ -41,8 +41,11 @@ to `build/Release/MaNGOSPatcher.exe`, so it is runnable straight from `build/Rel
 ## Install (deployable folder)
 
 Like the mangos server cores, the project **installs automatically at the end of every
-build** — each build refreshes a self-contained folder holding `MaNGOSPatcher.exe` plus its
-complete Qt runtime (the `Qt6*.dll` files and the `platforms/` and other plugin folders):
+build** — each build refreshes a self-contained folder holding `MaNGOSPatcher.exe` plus a
+**trimmed** Qt runtime: just `Qt6Core/Gui/Widgets.dll`, `icuuc.dll`, and
+`platforms/qwindows.dll`. (This is a plain Fusion Widgets app, so the deploy skips the
+OpenGL/Direct3D fallbacks, networking, SVG/image and style plugins `windeployqt` would
+otherwise bundle — see the deploy flags in `CMakeLists.txt`.)
 
 ```
 cmake --build build --config RelWithDebInfo
@@ -78,10 +81,10 @@ skip-if-absent integration test validates against a real 5.4.8 client if one is 
 
 ## Usage
 
-A Qt app needs its runtime beside it, so copy the **whole** deployed set — not just the
-exe. Copy the entire contents of `build/Release/` (`MaNGOSPatcher.exe` **plus** the
-`Qt6*.dll` files and the `platforms/` folder and the other plugin folders) into your WoW
-5.4.8.18414 directory. Close WoW, then run `MaNGOSPatcher.exe`:
+A Qt app needs its runtime beside it, so copy the **whole** install folder — not just the
+exe. Copy the entire contents of your install folder (`MaNGOSPatcher_install` by default:
+`MaNGOSPatcher.exe` **plus** `Qt6Core/Gui/Widgets.dll`, `icuuc.dll`, and the `platforms/`
+folder) into your WoW 5.4.8.18414 directory. Close WoW, then run `MaNGOSPatcher.exe`:
 
 1. It scans its own folder for `Wow.exe` / `Wow-64.exe`, identifies them by length, and
    shows their state.
