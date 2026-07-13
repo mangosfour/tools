@@ -101,6 +101,14 @@ endif()
 # always refreshed without a separate step — the same net effect as the server
 # cores' INSTALL step running as part of the build. You can still install
 # manually with `cmake --install <build>` or by building the INSTALL project.
+# --config is only meaningful for multi-config generators (Visual Studio, which
+# is what we ship with). On a single-config generator (e.g. Ninja) $<CONFIG> is
+# empty and `cmake --install --config` with no value fails, so add the flag only
+# when the generator is multi-config.
+set(_mp_install_cmd "${CMAKE_COMMAND}" --install "${CMAKE_BINARY_DIR}")
+if(CMAKE_CONFIGURATION_TYPES)
+    list(APPEND _mp_install_cmd --config $<CONFIG>)
+endif()
 add_custom_command(TARGET MaNGOSPatcher POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" --install "${CMAKE_BINARY_DIR}" --config $<CONFIG>
+    COMMAND ${_mp_install_cmd}
     COMMENT "Installing MaNGOSPatcher to ${CMAKE_INSTALL_PREFIX}")
