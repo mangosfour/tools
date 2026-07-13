@@ -65,3 +65,12 @@ qt_generate_deploy_app_script(
     NO_TRANSLATIONS
     NO_UNSUPPORTED_PLATFORM_ERROR)
 install(SCRIPT "${deploy_script}")
+
+# Run the install automatically at the end of every build of the app, so the
+# deployable folder (CMAKE_INSTALL_PREFIX, default .../MaNGOSPatcher_install) is
+# always refreshed without a separate step — the same net effect as the server
+# cores' INSTALL step running as part of the build. You can still install
+# manually with `cmake --install <build>` or by building the INSTALL project.
+add_custom_command(TARGET MaNGOSPatcher POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" --install "${CMAKE_BINARY_DIR}" --config $<CONFIG>
+    COMMENT "Installing MaNGOSPatcher to ${CMAKE_INSTALL_PREFIX}")
