@@ -42,12 +42,21 @@ endif()
 
 # --- Install ---------------------------------------------------------------
 # Like the mangos server cores' install step. After building, run
-#   cmake --install <build-dir> --config RelWithDebInfo --prefix <install-dir>
+#   cmake --install <build-dir> --config RelWithDebInfo
 # (or build the INSTALL target) to drop MaNGOSPatcher.exe plus its full Qt
-# runtime (Qt6*.dll + platforms/ and the other plugin folders) into the prefix,
-# e.g. E:/Mangos/WIP/Four/Patcher/MaNGOSPatcher_install. Copy that folder as-is
-# into your WoW directory to run the patcher. The prefix is supplied at install
-# time, so no local path is baked into the project.
+# runtime (Qt6*.dll + platforms/ and the other plugin folders) into the install
+# prefix. Copy that folder as-is into your WoW directory to run the patcher.
+#
+# Default prefix: "MaNGOSPatcher_install" alongside the build folder, e.g. a
+# build dir at .../MaNGOSPatcher_build installs to .../MaNGOSPatcher_install, so
+# no --prefix is needed. Override with -DCMAKE_INSTALL_PREFIX=<dir> at configure
+# time, or --prefix <dir> at install time.
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+    get_filename_component(_mp_build_parent "${CMAKE_BINARY_DIR}" DIRECTORY)
+    set(CMAKE_INSTALL_PREFIX "${_mp_build_parent}/MaNGOSPatcher_install"
+        CACHE PATH "Where 'cmake --install' deploys the app" FORCE)
+endif()
+
 install(TARGETS MaNGOSPatcher RUNTIME DESTINATION .)
 
 qt_generate_deploy_app_script(

@@ -40,18 +40,20 @@ to `build/Release/MaNGOSPatcher.exe`, so it is runnable straight from `build/Rel
 
 ## Install (deployable folder)
 
-Like the mangos server cores, the project has an **install step**. It drops
+Like the mangos server cores, the project has an **install step** that drops
 `MaNGOSPatcher.exe` plus its complete Qt runtime (the `Qt6*.dll` files and the
-`platforms/` and other plugin folders) into an install prefix you choose:
+`platforms/` and other plugin folders) into a self-contained folder:
 
 ```
-cmake --install build --config RelWithDebInfo --prefix E:/Mangos/WIP/Four/Patcher/MaNGOSPatcher_install
+cmake --install build --config RelWithDebInfo
 ```
 
-Use the same `--config` you built with (`RelWithDebInfo`, `Release`, …). The prefix is
-supplied here, not baked into the project. The resulting folder is self-contained — copy
-its whole contents into your WoW directory (see **Usage**). Building the `INSTALL` target
-from the Visual Studio solution does the same thing into `CMAKE_INSTALL_PREFIX`.
+By default this installs to **`MaNGOSPatcher_install` alongside your build folder** — e.g.
+a build dir at `…/MaNGOSPatcher_build` installs to `…/MaNGOSPatcher_install` — so no
+`--prefix` is needed. Override with `--prefix <dir>` (or `-DCMAKE_INSTALL_PREFIX=<dir>` at
+configure) to put it elsewhere. Use the same `--config` you built with (`RelWithDebInfo`,
+`Release`, …). Copy the resulting folder's whole contents into your WoW directory (see
+**Usage**). Building the `INSTALL` target from the Visual Studio solution does the same.
 
 ## Test
 
