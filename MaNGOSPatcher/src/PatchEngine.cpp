@@ -117,4 +117,116 @@ QVector<Target> discover(const QString &dir, const QVector<BuildDef> &builds)
     return out;
 }
 
+namespace {
+
+QString backupName(const QString &fileName)
+{
+    QFileInfo fi(fileName);
+    return fi.completeBaseName() + "_backup." + fi.suffix();
+}
+
+} // namespace
+
+OpResult applyPatch(const QString &dir, const Target &t)
+{
+    if (!t.def)
+    {
+        return { false, "  no build definition\n" };
+    }
+
+    QDir d(dir);
+    const QString file = d.filePath(t.fileName);
+    const QString backup = d.filePath(backupName(t.fileName));
+
+    QFile in(file);
+    if (!in.open(QIODevice::ReadOnly))
+    {
+        return { false, QString("  cannot read %1\n").arg(t.fileName) };
+    }
+    const QByteArray data = in.readAll();
+    in.close();
+
+    const QByteArray patched = buildCopy(data, *t.def, true);
+
+    if (QFile::exists(backup) && !QFile::remove(backup))
+    {
+        return { false, QString("  could not remove old %1 — is WoW running?\n")
+                            .arg(backupName(t.fileName)) };
+    }
+
+    if (!QFile::rename(file, backup))
+    {
+        return { false, QString("  could not back up %1 — make sure WoW is closed\n")
+                            .arg(t.fileName) };
+    }
+
+    QFile out(file);
+    if (!out.open(QIODevice::WriteOnly) || out.write(patched) != patched.size())
+    {
+        out.close();
+        QFile::remove(file);
+        QFile::rename(backup, file); // restore original
+        return { false, QString("  error writing %1; restored from backup\n")
+                            .arg(t.fileName) };
+    }
+    out.close();
+    return { true, QString("  patched %1 (backup: %2)\n")
+                       .arg(t.fileName, backupName(t.fileName)) };
+}
+
+OpResult applyUnpatch(const QString &dir, const Target &t)
+{
+    if (!t.def)
+    {
+        return { false, "  no build definition\n" };
+    }
+
+    QDir d(dir);
+    const QString file = d.filePath(t.fileName);
+    const QString backup = d.filePath(backupName(t.fileName));
+    const QString restoreTmp = file + ".restore.tmp";
+    const QString patchedTmp = file + ".patched.tmp";
+
+    QFile in(file);
+    if (!in.open(QIODevice::ReadOnly))
+    {
+        return { false, QString("  cannot read %1\n").arg(t.fileName) };
+    }
+    const QByteArray data = in.readAll();
+    in.close();
+
+    const QByteArray restored = buildCopy(data, *t.def, false);
+
+    QFile::remove(restoreTmp);
+    QFile::remove(patchedTmp);
+
+    {
+        QFile rf(restoreTmp);
+        if (!rf.open(QIODevice::WriteOnly) || rf.write(restored) != restored.size())
+        {
+            rf.close();
+            QFile::remove(restoreTmp);
+            return { false, QString("  error preparing restored %1\n").arg(t.fileName) };
+        }
+        rf.close();
+    }
+
+    if (!QFile::rename(file, patchedTmp))
+    {
+        QFile::remove(restoreTmp);
+        return { false, QString("  could not move %1 aside — make sure WoW is closed\n")
+                            .arg(t.fileName) };
+    }
+
+    if (!QFile::rename(restoreTmp, file))
+    {
+        QFile::rename(patchedTmp, file); // rollback
+        return { false, QString("  error restoring %1; rolled back\n").arg(t.fileName) };
+    }
+
+    QFile::remove(patchedTmp);
+    QFile::remove(backup);
+    return { true, QString("  restored %1\n").arg(t.fileName) };
+}
+
 } // namespace patcher

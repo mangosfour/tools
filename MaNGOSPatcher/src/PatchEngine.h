@@ -33,4 +33,13 @@ struct Target
 QVector<Target> discover(const QString &dir,
                          const QVector<BuildDef> &builds = knownBuilds());
 
+struct OpResult
+{
+    bool ok;
+    QString report;
+};
+
+OpResult applyPatch(const QString &dir, const Target &t);
+OpResult applyUnpatch(const QString &dir, const Target &t);
+
 } // namespace patcher

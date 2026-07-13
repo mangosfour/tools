@@ -44,6 +44,47 @@ private slots:
         QVector<Target> ts = discover(tmp.path(), fb);
         QCOMPARE(ts.size(), 0);
     }
+
+    void patchThenUnpatchRoundTrip()
+    {
+        QTemporaryDir tmp;
+        QVector<BuildDef> fb = fakeBuilds();
+        const QString exe = QDir(tmp.path()).filePath("Fake.exe");
+        const QString backup = QDir(tmp.path()).filePath("Fake_backup.exe");
+        writeFile(exe, unpatchedBuf());
+
+        QVector<Target> ts = discover(tmp.path(), fb);
+        QCOMPARE(ts.size(), 1);
+
+        OpResult pr = applyPatch(tmp.path(), ts[0]);
+        QVERIFY2(pr.ok, qPrintable(pr.report));
+        QVERIFY(QFile::exists(backup));
+        QCOMPARE(readFile(exe), buildCopy(unpatchedBuf(), fb[0], true));
+        QCOMPARE(readFile(backup), unpatchedBuf());
+
+        QVector<Target> ts2 = discover(tmp.path(), fb);
+        QCOMPARE(int(ts2[0].state), int(TargetState::Patched));
+
+        OpResult ur = applyUnpatch(tmp.path(), ts2[0]);
+        QVERIFY2(ur.ok, qPrintable(ur.report));
+        QCOMPARE(readFile(exe), unpatchedBuf());
+        QVERIFY(!QFile::exists(backup));
+    }
+
+    void patchReplacesStaleBackup()
+    {
+        QTemporaryDir tmp;
+        QVector<BuildDef> fb = fakeBuilds();
+        const QString exe = QDir(tmp.path()).filePath("Fake.exe");
+        const QString backup = QDir(tmp.path()).filePath("Fake_backup.exe");
+        writeFile(exe, unpatchedBuf());
+        writeFile(backup, QByteArray(16, '\x55')); // stale junk backup
+
+        QVector<Target> ts = discover(tmp.path(), fb);
+        OpResult pr = applyPatch(tmp.path(), ts[0]);
+        QVERIFY2(pr.ok, qPrintable(pr.report));
+        QCOMPARE(readFile(backup), unpatchedBuf()); // stale backup replaced by real original
+    }
 };
 
 QTEST_GUILESS_MAIN(TestFileOps)
