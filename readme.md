@@ -14,6 +14,3 @@ byte-verified against the exact 5.4.8.18414 build, and writes are crash-safe
 This replaces the earlier C# console patcher. Build it with CMake + Qt 6 (Visual Studio
 2026 or 2022 toolset); the `MaNGOSPatcher/` folder is self-contained and can be copied
 out and built on its own.
-
-Design spec and implementation plan live in the `mangos` repo under
-`Docs/superpowers/{specs,plans}/2026-07-13-four-mop-qt-patcher*`.
