@@ -59,12 +59,24 @@ endif()
 
 install(TARGETS MaNGOSPatcher RUNTIME DESTINATION .)
 
-qt_generate_deploy_app_script(
-    TARGET MaNGOSPatcher
-    OUTPUT_SCRIPT deploy_script
-    NO_TRANSLATIONS
-    NO_UNSUPPORTED_PLATFORM_ERROR)
-install(SCRIPT "${deploy_script}")
+# Deploy the Qt runtime FLAT next to the installed exe -- Qt6*.dll plus the
+# platforms/ and other plugin folders directly under the prefix -- so the
+# install folder matches the build-tree layout and can be dropped straight into
+# the WoW directory and run. (qt_generate_deploy_app_script uses Qt's bin/ +
+# plugins/ install layout, which assumes the exe lives in bin/; our exe is at
+# the prefix root, so we run windeployqt on it directly instead.)
+if(WINDEPLOYQT_EXE)
+    install(CODE "
+        message(STATUS \"Deploying Qt runtime into \${CMAKE_INSTALL_PREFIX}\")
+        execute_process(
+            COMMAND \"${WINDEPLOYQT_EXE}\" --no-translations --no-compiler-runtime
+                    \"\${CMAKE_INSTALL_PREFIX}/MaNGOSPatcher.exe\"
+            RESULT_VARIABLE _mp_deploy_result)
+        if(NOT _mp_deploy_result EQUAL 0)
+            message(FATAL_ERROR \"windeployqt failed with exit code \${_mp_deploy_result}\")
+        endif()
+    ")
+endif()
 
 # Run the install automatically at the end of every build of the app, so the
 # deployable folder (CMAKE_INSTALL_PREFIX, default .../MaNGOSPatcher_install) is
