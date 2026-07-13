@@ -4,7 +4,13 @@ project(MaNGOSPatcher LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Test)
+option(MANGOSPATCHER_BUILD_TESTS "Build the Qt Test suites" OFF)
+
+set(_mp_qt_components Widgets)
+if(MANGOSPATCHER_BUILD_TESTS)
+    list(APPEND _mp_qt_components Test)
+endif()
+find_package(Qt6 REQUIRED COMPONENTS ${_mp_qt_components})
 qt_standard_project_setup()
 
 add_library(patchcore STATIC src/PatchEngine.cpp src/PatchEngine.h src/PatchTable.h)
@@ -18,8 +24,10 @@ target_link_libraries(patchgui PUBLIC patchcore Qt6::Widgets)
 qt_add_executable(MaNGOSPatcher WIN32 src/main.cpp)
 target_link_libraries(MaNGOSPatcher PRIVATE patchgui)
 
-enable_testing()
-add_subdirectory(tests)
+if(MANGOSPATCHER_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()
 
 # Stage the Qt runtime next to the built exe so it runs straight from the build
 # tree (developer convenience, before installing).

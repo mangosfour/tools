@@ -55,7 +55,13 @@ from the Visual Studio solution does the same thing into `CMAKE_INSTALL_PREFIX`.
 
 ## Test
 
+The test suites are **off by default** (a normal build produces only the app). Enable them
+with `-DMANGOSPATCHER_BUILD_TESTS=ON` at configure time, which also pulls in the Qt `Test`
+module:
+
 ```
+cmake -S . -B build -G "Visual Studio 18 2026" -A x64 -DCMAKE_PREFIX_PATH="C:/Qt/6.10.1/msvc2022_64" -DMANGOSPATCHER_BUILD_TESTS=ON
+cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
