@@ -137,6 +137,7 @@ OpResult applyPatch(const QString &dir, const Target &t)
     QDir d(dir);
     const QString file = d.filePath(t.fileName);
     const QString backup = d.filePath(backupName(t.fileName));
+    const QString patchTmp = file + ".patch.tmp";
 
     QFile in(file);
     if (!in.open(QIODevice::ReadOnly))
@@ -148,28 +149,48 @@ OpResult applyPatch(const QString &dir, const Target &t)
 
     const QByteArray patched = buildCopy(data, *t.def, true);
 
+    // Write the complete patched image to a temp file first; the live binary is
+    // never touched until a fully-written copy exists on disk.
+    QFile::remove(patchTmp);
+    {
+        QFile out(patchTmp);
+        if (!out.open(QIODevice::WriteOnly) || out.write(patched) != patched.size())
+        {
+            out.close();
+            QFile::remove(patchTmp);
+            return { false, QString("  error preparing patched %1\n").arg(t.fileName) };
+        }
+        out.close();
+    }
+
+    // Replace any stale backup, then move the original aside.
     if (QFile::exists(backup) && !QFile::remove(backup))
     {
+        QFile::remove(patchTmp);
         return { false, QString("  could not remove old %1 — is WoW running?\n")
                             .arg(backupName(t.fileName)) };
     }
 
     if (!QFile::rename(file, backup))
     {
+        QFile::remove(patchTmp);
         return { false, QString("  could not back up %1 — make sure WoW is closed\n")
                             .arg(t.fileName) };
     }
 
-    QFile out(file);
-    if (!out.open(QIODevice::WriteOnly) || out.write(patched) != patched.size())
+    // Swap the completed temp into place; on failure restore from backup.
+    if (!QFile::rename(patchTmp, file))
     {
-        out.close();
-        QFile::remove(file);
-        QFile::rename(backup, file); // restore original
-        return { false, QString("  error writing %1; restored from backup\n")
+        if (!QFile::rename(backup, file))
+        {
+            return { false, QString("  error installing patched %1; original preserved as %2\n")
+                                .arg(t.fileName, backupName(t.fileName)) };
+        }
+        QFile::remove(patchTmp);
+        return { false, QString("  error installing patched %1; restored from backup\n")
                             .arg(t.fileName) };
     }
-    out.close();
+
     return { true, QString("  patched %1 (backup: %2)\n")
                        .arg(t.fileName, backupName(t.fileName)) };
 }
@@ -220,7 +241,11 @@ OpResult applyUnpatch(const QString &dir, const Target &t)
 
     if (!QFile::rename(restoreTmp, file))
     {
-        QFile::rename(patchedTmp, file); // rollback
+        if (!QFile::rename(patchedTmp, file))
+        {
+            return { false, QString("  error restoring %1; patched copy preserved as %2\n")
+                                .arg(t.fileName, QFileInfo(patchedTmp).fileName()) };
+        }
         return { false, QString("  error restoring %1; rolled back\n").arg(t.fileName) };
     }
 

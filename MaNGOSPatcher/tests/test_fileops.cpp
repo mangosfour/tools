@@ -85,6 +85,20 @@ private slots:
         QVERIFY2(pr.ok, qPrintable(pr.report));
         QCOMPARE(readFile(backup), unpatchedBuf()); // stale backup replaced by real original
     }
+
+    void patchLeavesNoTempFile()
+    {
+        QTemporaryDir tmp;
+        QVector<BuildDef> fb = fakeBuilds();
+        const QString exe = QDir(tmp.path()).filePath("Fake.exe");
+        writeFile(exe, unpatchedBuf());
+
+        QVector<Target> ts = discover(tmp.path(), fb);
+        OpResult pr = applyPatch(tmp.path(), ts[0]);
+        QVERIFY2(pr.ok, qPrintable(pr.report));
+        QVERIFY(!QFile::exists(exe + ".patch.tmp"));
+        QCOMPARE(readFile(exe), buildCopy(unpatchedBuf(), fb[0], true));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestFileOps)
