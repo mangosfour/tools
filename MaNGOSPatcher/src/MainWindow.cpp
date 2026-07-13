@@ -1,6 +1,7 @@
 #include "MainWindow.h"
 
 #include <QCoreApplication>
+#include <QFont>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>

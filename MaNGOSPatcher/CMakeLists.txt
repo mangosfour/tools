@@ -20,3 +20,13 @@ target_link_libraries(MaNGOSPatcher PRIVATE patchgui)
 
 enable_testing()
 add_subdirectory(tests)
+
+# Stage the Qt runtime next to the built exe so it runs from build/Release.
+find_program(WINDEPLOYQT_EXE windeployqt
+    HINTS "${CMAKE_PREFIX_PATH}/bin" "${Qt6_DIR}/../../../bin")
+if(WINDEPLOYQT_EXE)
+    add_custom_command(TARGET MaNGOSPatcher POST_BUILD
+        COMMAND "${WINDEPLOYQT_EXE}" --no-translations --no-compiler-runtime
+                "$<TARGET_FILE:MaNGOSPatcher>"
+        COMMENT "Deploying Qt runtime next to MaNGOSPatcher.exe")
+endif()
