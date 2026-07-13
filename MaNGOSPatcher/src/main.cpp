@@ -1,12 +1,11 @@
 #include <QApplication>
-#include <QWidget>
+#include "MainWindow.h"
 
 int main(int argc, char **argv)
 {
     QApplication app(argc, argv);
     QApplication::setStyle("Fusion");
-    QWidget w;
-    w.setWindowTitle("MaNGOS 5.4.8 Patcher");
+    patcher::MainWindow w;
     w.show();
     return app.exec();
 }

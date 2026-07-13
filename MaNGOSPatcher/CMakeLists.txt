@@ -11,8 +11,12 @@ add_library(patchcore STATIC src/PatchEngine.cpp src/PatchEngine.h src/PatchTabl
 target_include_directories(patchcore PUBLIC src)
 target_link_libraries(patchcore PUBLIC Qt6::Core)
 
+add_library(patchgui STATIC src/MainWindow.cpp src/MainWindow.h)
+target_include_directories(patchgui PUBLIC src)
+target_link_libraries(patchgui PUBLIC patchcore Qt6::Widgets)
+
 qt_add_executable(MaNGOSPatcher WIN32 src/main.cpp)
-target_link_libraries(MaNGOSPatcher PRIVATE patchcore Qt6::Widgets)
+target_link_libraries(MaNGOSPatcher PRIVATE patchgui)
 
 enable_testing()
 add_subdirectory(tests)

@@ -17,3 +17,8 @@ add_test(NAME test_fileops COMMAND test_fileops)
 qt_add_executable(test_integration test_integration.cpp)
 target_link_libraries(test_integration PRIVATE patchcore Qt6::Test)
 add_test(NAME test_integration COMMAND test_integration)
+
+qt_add_executable(test_mainwindow test_mainwindow.cpp)
+target_link_libraries(test_mainwindow PRIVATE patchgui Qt6::Widgets Qt6::Test)
+add_test(NAME test_mainwindow COMMAND test_mainwindow)
+set_tests_properties(test_mainwindow PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
