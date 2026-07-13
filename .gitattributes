@@ -1,0 +1,72 @@
+# ============================================================================
+# Line-ending and whitespace attributes
+#
+# Goal: keep source/text files normalized so that a copy differing only in
+# CRLF/LF does NOT show up as a whole-file diff. Behaviour going forward only.
+# ============================================================================
+
+# Let Git detect text and normalize to LF in the repository.
+* text=auto
+
+# ----------------------------------------------------------------------------
+# C/C++ source -> stored and checked out as LF
+# ----------------------------------------------------------------------------
+*.c          text eol=lf
+*.cc         text eol=lf
+*.cpp        text eol=lf
+*.cxx        text eol=lf
+*.h          text eol=lf
+*.hpp        text eol=lf
+*.hxx        text eol=lf
+*.inl        text eol=lf
+
+# ----------------------------------------------------------------------------
+# CMake, config and other text files -> LF
+# ----------------------------------------------------------------------------
+CMakeLists.txt text eol=lf
+*.cmake      text eol=lf
+*.txt        text eol=lf
+*.md         text eol=lf
+*.json       text eol=lf
+*.qrc        text eol=lf
+*.yml        text eol=lf
+*.yaml       text eol=lf
+
+# ----------------------------------------------------------------------------
+# Unix shell scripts -> LF
+# ----------------------------------------------------------------------------
+*.sh         text eol=lf
+
+# ----------------------------------------------------------------------------
+# Windows scripts and Visual Studio project files -> CRLF
+# ----------------------------------------------------------------------------
+*.sln        text eol=crlf
+*.vcproj     text eol=crlf
+*.vcxproj*   text eol=crlf
+*.bat        text eol=crlf
+*.cmd        text eol=crlf
+*.ps1        text eol=crlf
+
+# ----------------------------------------------------------------------------
+# Binary / runtime artifacts -> never normalize
+# ----------------------------------------------------------------------------
+*.png        binary
+*.jpg        binary
+*.jpeg       binary
+*.gif        binary
+*.ico        binary
+*.bmp        binary
+*.dll        binary
+*.exe        binary
+*.lib        binary
+*.pdb        binary
+*.qm         binary
+*.zip        binary
+*.7z         binary
+*.gz         binary
+
+# ============================================================================
+# Whitespace rules
+# ============================================================================
+*.cpp        whitespace=trailing-space,space-before-tab,tab-in-indent,cr-at-eol
+*.h          whitespace=trailing-space,space-before-tab,tab-in-indent,cr-at-eol

@@ -1,13 +1,19 @@
-== MaNGOSPatcher ==
-=======================
+# MaNGOS Four Tools
 
-This is a binary patching tool that will aid in making WoW 5.4.8 playable on
-unofficial servers, by patching out the server redirection (which involves
-the RSA algorithm).
+## MaNGOSPatcher
 
-To run it: 
-+ 1 - Compile source in release with Visual Studio C# 2013 or download from the _Extras folder.
-+ 2 - Drag Wow.exe and Wow-64.exe over the patcher .exe icon, when prompted press enter.
-+ 3 - You should now have Wow-patched.exe and Wow-64-Patched.exe in the WoW folder, these are your patched WoW files.
+A Qt/C++ connection patcher for the WoW **5.4.8.18414** client — see
+[`MaNGOSPatcher/README.md`](MaNGOSPatcher/README.md) for build and usage.
 
-Based on SkyFire patcher code
+It patches `Wow.exe` and `Wow-64.exe` **in place** (keeping `*_backup.exe` backups) to
+redirect the client from the Battle.net login to the legacy grunt logon used by MaNGOS
+realmd, and toggles back to the originals with an **Unpatch** button. Patch sites are
+byte-verified against the exact 5.4.8.18414 build, and writes are crash-safe
+(temp-file + rename, never a partial in-place write).
+
+This replaces the earlier C# console patcher. Build it with CMake + Qt 6 (Visual Studio
+2026 or 2022 toolset); the `MaNGOSPatcher/` folder is self-contained and can be copied
+out and built on its own.
+
+Design spec and implementation plan live in the `mangos` repo under
+`Docs/superpowers/{specs,plans}/2026-07-13-four-mop-qt-patcher*`.
