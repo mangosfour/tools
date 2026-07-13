@@ -7,6 +7,7 @@
 #include <QLabel>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QStringList>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -139,26 +140,44 @@ void MainWindow::onActionClicked()
     const bool isPatch = (m_button->text() == tr("Patch"));
     const QVector<Target> targets = discover(m_dir, *m_builds);
     bool ok = true;
+    bool acted = false;
+    QStringList reports;
 
     for (const Target &t : targets)
     {
         if (isPatch && t.state == TargetState::Unpatched)
         {
             OpResult r = applyPatch(m_dir, t);
-            log(r.report.trimmed());
+            reports << r.report.trimmed();
             ok = ok && r.ok;
+            acted = true;
         }
         else if (!isPatch && t.state == TargetState::Patched)
         {
             OpResult r = applyUnpatch(m_dir, t);
-            log(r.report.trimmed());
+            reports << r.report.trimmed();
             ok = ok && r.ok;
+            acted = true;
         }
     }
 
-    m_statusValue->setText(ok ? tr("Success!") : tr("Error!"));
-    m_statusValue->setStyleSheet(ok ? "color: green;" : "color: red;");
+    // Re-scan first (the files changed), THEN append the operation outcome and
+    // set the final status, so a failure message (e.g. a locked exe because WoW
+    // is running) and the Error state survive the refresh instead of being
+    // wiped by it.
     refresh();
+    for (const QString &r : reports)
+    {
+        if (!r.isEmpty())
+        {
+            log(r);
+        }
+    }
+    if (acted)
+    {
+        m_statusValue->setText(ok ? tr("Success!") : tr("Error!"));
+        m_statusValue->setStyleSheet(ok ? "color: green;" : "color: red;");
+    }
 }
 
 } // namespace patcher
