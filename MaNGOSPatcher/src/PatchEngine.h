@@ -20,4 +20,6 @@ struct ValidateResult
 
 ValidateResult validate(const QByteArray &data, const BuildDef &def);
 
+QByteArray buildCopy(const QByteArray &data, const BuildDef &def, bool wantPatched);
+
 } // namespace patcher

@@ -64,6 +64,29 @@ private slots:
         QCOMPARE(int(r.state), int(TargetState::Mismatch));
         QVERIFY(r.report.contains("offset"));
     }
+
+    void buildCopyChangesExactBytes()
+    {
+        QVector<BuildDef> fb = fakeBuilds();
+        QByteArray un = unpatchedBuf();
+        QByteArray p = buildCopy(un, fb[0], true);
+        QCOMPARE(quint8(p[4]), quint8(0x90));
+        QCOMPARE(quint8(p[5]), quint8(0x90));
+        QCOMPARE(quint8(p[10]), quint8(0x00));
+        // untouched bytes unchanged
+        QCOMPARE(quint8(p[0]), quint8(0x11));
+        QCOMPARE(quint8(p[6]), quint8(0x11));
+    }
+
+    void buildCopyRoundTrip()
+    {
+        QVector<BuildDef> fb = fakeBuilds();
+        QByteArray un = unpatchedBuf();
+        QByteArray p = buildCopy(un, fb[0], true);
+        QVERIFY(p != un);
+        QByteArray back = buildCopy(p, fb[0], false);
+        QCOMPARE(back, un);
+    }
 };
 
 QTEST_APPLESS_MAIN(TestEngine)

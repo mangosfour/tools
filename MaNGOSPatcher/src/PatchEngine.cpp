@@ -67,4 +67,18 @@ ValidateResult validate(const QByteArray &data, const BuildDef &def)
     return { state, report };
 }
 
+QByteArray buildCopy(const QByteArray &data, const BuildDef &def, bool wantPatched)
+{
+    QByteArray out = data; // detaches; we write into the copy
+    for (const PatchSite &s : def.sites)
+    {
+        const QByteArray &src = wantPatched ? s.patched : s.unpatched;
+        for (qsizetype i = 0; i < src.size(); ++i)
+        {
+            out[s.offset + i] = src[i];
+        }
+    }
+    return out;
+}
+
 } // namespace patcher
