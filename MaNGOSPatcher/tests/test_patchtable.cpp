@@ -7,7 +7,10 @@ class TestPatchTable : public QObject
 {
     Q_OBJECT
 private slots:
-    void hasTwoBuilds() { QCOMPARE(knownBuilds().size(), 2); }
+    void hasTwoBuilds()
+    {
+        QCOMPARE(knownBuilds().size(), 2);
+    }
 
     void x86Def()
     {
@@ -28,6 +31,7 @@ private slots:
     void everySiteIsWellFormed()
     {
         for (const BuildDef &b : knownBuilds())
+        {
             for (const PatchSite &s : b.sites)
             {
                 QVERIFY(s.offset > 0);
@@ -35,6 +39,7 @@ private slots:
                 QCOMPARE(s.unpatched.size(), s.patched.size());
                 QVERIFY(s.unpatched != s.patched);
             }
+        }
     }
 };
 

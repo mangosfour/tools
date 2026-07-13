@@ -4,7 +4,10 @@ class TestSmoke : public QObject
 {
     Q_OBJECT
 private slots:
-    void toolchainWorks() { QCOMPARE(1 + 1, 2); }
+    void toolchainWorks()
+    {
+        QCOMPARE(1 + 1, 2);
+    }
 };
 
 QTEST_APPLESS_MAIN(TestSmoke)
