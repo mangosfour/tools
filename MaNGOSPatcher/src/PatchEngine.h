@@ -12,4 +12,12 @@ enum class TargetState { Unpatched, Patched, Mixed, Mismatch };
 const BuildDef *identifyBuild(qint64 fileSize,
                               const QVector<BuildDef> &builds = knownBuilds());
 
+struct ValidateResult
+{
+    TargetState state;
+    QString report;
+};
+
+ValidateResult validate(const QByteArray &data, const BuildDef &def);
+
 } // namespace patcher
