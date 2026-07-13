@@ -22,4 +22,15 @@ ValidateResult validate(const QByteArray &data, const BuildDef &def);
 
 QByteArray buildCopy(const QByteArray &data, const BuildDef &def, bool wantPatched);
 
+struct Target
+{
+    QString fileName;
+    const BuildDef *def;
+    TargetState state;
+    QString report;
+};
+
+QVector<Target> discover(const QString &dir,
+                         const QVector<BuildDef> &builds = knownBuilds());
+
 } // namespace patcher

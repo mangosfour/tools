@@ -1,5 +1,7 @@
 #include "PatchEngine.h"
 #include <QStringList>
+#include <QDir>
+#include <QFileInfo>
 
 namespace patcher {
 
@@ -77,6 +79,40 @@ QByteArray buildCopy(const QByteArray &data, const BuildDef &def, bool wantPatch
         {
             out[s.offset + i] = src[i];
         }
+    }
+    return out;
+}
+
+QVector<Target> discover(const QString &dir, const QVector<BuildDef> &builds)
+{
+    QVector<Target> out;
+    QDir d(dir);
+    for (const BuildDef &def : builds)
+    {
+        const QString path = d.filePath(def.fileName);
+        QFileInfo fi(path);
+        if (!fi.exists())
+        {
+            continue;
+        }
+
+        if (fi.size() != def.exeLength)
+        {
+            out.append({ def.fileName, nullptr, TargetState::Mismatch,
+                         QString("  %1: unsupported size %2 (expected %3)\n")
+                             .arg(def.fileName)
+                             .arg(fi.size())
+                             .arg(def.exeLength) });
+            continue;
+        }
+
+        QFile f(path);
+        f.open(QIODevice::ReadOnly);
+        const QByteArray data = f.readAll();
+        f.close();
+
+        ValidateResult vr = validate(data, def);
+        out.append({ def.fileName, &def, vr.state, vr.report });
     }
     return out;
 }
