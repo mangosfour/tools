@@ -205,41 +205,35 @@ OpResult applyUnpatch(const QString &dir, const Target &t)
     QDir d(dir);
     const QString file = d.filePath(t.fileName);
     const QString backup = d.filePath(backupName(t.fileName));
-    const QString restoreTmp = file + ".restore.tmp";
     const QString patchedTmp = file + ".patched.tmp";
 
-    QFile in(file);
-    if (!in.open(QIODevice::ReadOnly))
+    // Restore the pristine original from the backup, NOT by reconstructing the
+    // current file: validate() only checks the five sites, so a same-size edit
+    // elsewhere would survive a reconstruction. Trust the backup only after
+    // confirming it is a clean, unpatched image of this build.
+    QFile bf(backup);
+    if (!bf.open(QIODevice::ReadOnly))
     {
-        return { false, QString("  cannot read %1\n").arg(t.fileName) };
+        return { false, QString("  backup %1 not found — cannot restore %2\n")
+                            .arg(backupName(t.fileName), t.fileName) };
     }
-    const QByteArray data = in.readAll();
-    in.close();
+    const QByteArray backupData = bf.readAll();
+    bf.close();
+    if (validate(backupData, *t.def).state != TargetState::Unpatched)
+    {
+        return { false, QString("  backup %1 is not a clean original; refusing to restore\n")
+                            .arg(backupName(t.fileName)) };
+    }
 
-    const QByteArray restored = buildCopy(data, *t.def, false);
-
-    QFile::remove(restoreTmp);
+    // Crash-safe swap: move the patched file aside, move the backup into place.
     QFile::remove(patchedTmp);
-
-    {
-        QFile rf(restoreTmp);
-        if (!rf.open(QIODevice::WriteOnly) || rf.write(restored) != restored.size())
-        {
-            rf.close();
-            QFile::remove(restoreTmp);
-            return { false, QString("  error preparing restored %1\n").arg(t.fileName) };
-        }
-        rf.close();
-    }
-
     if (!QFile::rename(file, patchedTmp))
     {
-        QFile::remove(restoreTmp);
         return { false, QString("  could not move %1 aside — make sure WoW is closed\n")
                             .arg(t.fileName) };
     }
 
-    if (!QFile::rename(restoreTmp, file))
+    if (!QFile::rename(backup, file))
     {
         if (!QFile::rename(patchedTmp, file))
         {
@@ -250,8 +244,7 @@ OpResult applyUnpatch(const QString &dir, const Target &t)
     }
 
     QFile::remove(patchedTmp);
-    QFile::remove(backup);
-    return { true, QString("  restored %1\n").arg(t.fileName) };
+    return { true, QString("  restored %1 from backup\n").arg(t.fileName) };
 }
 
 } // namespace patcher
