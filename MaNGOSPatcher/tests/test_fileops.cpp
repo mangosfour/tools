@@ -128,6 +128,34 @@ private slots:
         QCOMPARE(readFile(exe), unpatchedBuf());
         QVERIFY(!QFile::exists(QDir(tmp.path()).filePath("Fake_backup.exe")));
     }
+
+    void unpatchRefusesWrongLengthBackup()
+    {
+        // A backup with the right unpatched bytes at the sites but the wrong
+        // total length (validate() only checks the sites) must be refused, not
+        // renamed over the client exe.
+        QTemporaryDir tmp;
+        QVector<BuildDef> fb = fakeBuilds();
+        const QString exe = QDir(tmp.path()).filePath("Fake.exe");
+        const QString backup = QDir(tmp.path()).filePath("Fake_backup.exe");
+        writeFile(exe, unpatchedBuf());
+
+        QVector<Target> ts = discover(tmp.path(), fb);
+        QVERIFY2(applyPatch(tmp.path(), ts[0]).ok, "patch failed");
+
+        // Overwrite the backup with a wrong-length blob whose sites still look
+        // unpatched (def.exeLength is 16; this is 17 bytes).
+        QByteArray bad = unpatchedBuf();
+        bad.append('\x00');
+        writeFile(backup, bad);
+
+        QVector<Target> ts2 = discover(tmp.path(), fb);
+        OpResult u = applyUnpatch(tmp.path(), ts2[0]);
+        QVERIFY(!u.ok);
+        QVERIFY(u.report.contains("refusing to restore"));
+        // The patched exe is left intact (not clobbered by the bad backup).
+        QVERIFY(QFile::exists(exe));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestFileOps)

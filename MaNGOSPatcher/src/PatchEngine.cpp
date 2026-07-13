@@ -219,9 +219,10 @@ OpResult applyUnpatch(const QString &dir, const Target &t)
     }
     const QByteArray backupData = bf.readAll();
     bf.close();
-    if (validate(backupData, *t.def).state != TargetState::Unpatched)
+    if (backupData.size() != t.def->exeLength
+        || validate(backupData, *t.def).state != TargetState::Unpatched)
     {
-        return { false, QString("  backup %1 is not a clean original; refusing to restore\n")
+        return { false, QString("  backup %1 is not a clean original of this build; refusing to restore\n")
                             .arg(backupName(t.fileName)) };
     }
 
