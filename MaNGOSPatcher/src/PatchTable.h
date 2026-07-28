@@ -71,6 +71,11 @@ inline const QVector<BuildDef> &knownBuilds()
               // also skip the flag store that sub_6465A8 reads, and would miss 3 of the
               // 4 callers. LOGIN_STOPPED (881) still fires, so the glue re-enables its UI.
               { 0x245A11, QByteArray::fromHex("740E"),       QByteArray::fromHex("EB0E") },
+
+              // Outbound packet router (VA 0x799E4F). Forces the opcode flag word to 0 so
+              // the classifier resolves every packet to connection slot 0. REQUIRED until
+              // the server implements the second world connection -- see the note below.
+              { 0x39924F, QByteArray::fromHex("8B45F4"),     QByteArray::fromHex("33C090") },
           } },
         { "MoP 5.4.8.18414 (x64)", "Wow-64.exe", 20915760,
           {
@@ -94,6 +99,29 @@ inline const QVector<BuildDef> &knownBuilds()
               { 0x3A7155, QByteArray::fromHex("740C"),       QByteArray::fromHex("EB0C") },  // sub_1403A7D00 (login-state handler; the one on the crash path)
               { 0x3A5EDC, QByteArray::fromHex("740C"),       QByteArray::fromHex("EB0C") },  // sub_1403A6AB0
               { 0x3A1E5E, QByteArray::fromHex("740C"),       QByteArray::fromHex("EB0C") },  // sub_1403A2A40
+
+              // Outbound packet router sub_1405AE170 (VA 0x1405AE1DE).
+              // `mov r8d,[rsp+50h]` -> `xor r8d,r8d`, forcing the opcode flag word to 0 so
+              // the classifier resolves every packet to connection slot 0.
+              //
+              // LOAD-BEARING. Without it a large slice of ordinary gameplay is silently
+              // discarded -- the client routes these to slot 1, which does not exist until
+              // the server sends SMSG_CONNECT_TO, and they never leave the process:
+              //     CMSG_CREATURE_QUERY 0x0842, CMSG_GAMEOBJECT_QUERY 0x1461,
+              //     CMSG_QUEST_QUERY 0x02D5, CMSG_SET_SELECTION 0x0740,
+              //     CMSG_MOVE_JUMP 0x1153, CMSG_AREATRIGGER 0x1C44,
+              //     CMSG_MOVE_TELEPORT_ACK 0x0078
+              // No crash, no error, no log entry -- the client stays healthy while dropping
+              // targeting, movement, area triggers and every creature/gameobject/quest
+              // lookup on the floor. The visible symptom is every unit rendering as
+              // "Unknown" (CMSG_CREATURE_QUERY never reaches the server, so
+              // SMSG_CREATURE_QUERY_RESPONSE never populates creaturecache.wdb).
+              // CMSG_NAME_QUERY 0x0328 routes to slot 0, so *player* names keep working --
+              // which makes the failure look narrower than it is.
+              // EFLAGS is safe to clobber here: 0x1405AE1E3 is a `mov` and the next flag
+              // consumer at 0x1405AE1F3 computes its own. There is no 5-byte flag-preserving
+              // way to zero the register (`mov r8d,imm32` with REX is 6 bytes).
+              { 0x5AD5DE, QByteArray::fromHex("448B442450"), QByteArray::fromHex("4531C09090") },
           } },
     };
     return builds;
@@ -101,25 +129,33 @@ inline const QVector<BuildDef> &knownBuilds()
 
 // RETIRED 2026-07-28 -- deliberately NOT patched any more:
 //
-//   x86 0x39924F / x64 0x5AD5DE   outbound router sub_1405AE170: forced the opcode flag
-//                                 word to 0 so every packet went out on connection slot 0.
 //   x86 0x398A94 / x64 0x5AC968   inbound dispatcher sub_1405AD020: dropped the
 //                                 "connection index == 1" gate on incoming packets.
 //
-// Neither is a grunt-login patch. Together they masked MoP's secondary world connection
-// (the 4-slot array at +34384) because the server does not implement SMSG_CONNECT_TO /
-// CMSG_AUTH_CONTINUED_SESSION. They are retired so that real routing behaviour is
+// This is not a grunt-login patch. It masked the inbound half of MoP's secondary world
+// connection (the 4-slot array at +34384) because the server does not implement
+// SMSG_CONNECT_TO / CMSG_AUTH_CONTINUED_SESSION. Retired so real inbound routing is
 // observable while that server support is built.
 //
-// EXPECTED CONSEQUENCE until the server implements it: the first outbound opcode that
-// classifies to slot 1 hits `sub_1405AB790(<null connection>, ...)` and faults. The
-// "still connecting, queue it" byte at +34504 is only meaningful once a connect has been
-// initiated for that slot (sub_1405AEC30 clears it on completion), so an uninitiated slot
-// gives a null dereference rather than graceful queueing.
+// Retiring it is SAFE, and that is measured rather than assumed. The gate is not hardcoded:
+// sub_1405AA720 classifies the opcode into one of six bit-index formulas and returns
+// `(byte_140EDD120[v1>>3] >> (v1&7)) & 1`. A 0 return jumps straight to dispatch at
+// 0x1405AD56F and never consults the slot at all; only a 1 enters the slot scan and the
+// `v9 != 1` check. That bitmap is sparse -- in its first 64 bytes only indices 0, 12, 40,
+// 44, 51 and 57 have any bits set -- so very few opcodes are gated. Checked explicitly:
+//   SMSG_NAME_QUERY_RESPONSE 0x169B -> index 469 -> byte 58 bit 5 -> 0x00 -> NOT gated
+//   SMSG_DB_REPLY            0x103B -> index 365 -> byte 45 bit 5 -> 0x00 -> NOT gated
 //
-// Do not restore these to "fix" that crash without first proving end to end that the
-// secondary connection is established AND authenticated before the client routes to it,
-// and that inbound packets arrive on the slot the client expects. Emitting SMSG_CONNECT_TO
-// alone is not sufficient.
+// The OUTBOUND site above is a different matter and must stay. Retiring it made every unit
+// in the world render as "Unknown". Confirmed by bisecting the two sites directly against
+// the client on both x86 and x64: neither = broken, both = fixed, outbound alone = fixed.
+// There is no tidier byte patch for the outbound side, because many mask branches converge
+// on `v9 = 1`; zeroing the input flag word is the single cleanest intervention.
+//
+// The real fix for the outbound patch is to make slot 1 exist -- implement the second
+// connection server-side, at which point the patch is deleted rather than made prettier.
+// Do not restore the inbound gate to "fix" a routing fault without first proving end to end
+// that the secondary connection is established AND authenticated before the client routes
+// to it. Emitting SMSG_CONNECT_TO alone is not sufficient.
 
 } // namespace patcher

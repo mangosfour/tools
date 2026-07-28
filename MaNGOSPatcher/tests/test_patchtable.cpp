@@ -17,7 +17,7 @@ private slots:
         const BuildDef &b = knownBuilds()[0];
         QCOMPARE(b.fileName, QString("Wow.exe"));
         QCOMPARE(b.exeLength, qint64(13154864));
-        QCOMPARE(b.sites.size(), 4);
+        QCOMPARE(b.sites.size(), 5);
     }
 
     void x64Def()
@@ -25,7 +25,7 @@ private slots:
         const BuildDef &b = knownBuilds()[1];
         QCOMPARE(b.fileName, QString("Wow-64.exe"));
         QCOMPARE(b.exeLength, qint64(20915760));
-        QCOMPARE(b.sites.size(), 6);
+        QCOMPARE(b.sites.size(), 7);
     }
 
     void everySiteIsWellFormed()
