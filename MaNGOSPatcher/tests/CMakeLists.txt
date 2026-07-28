@@ -22,3 +22,21 @@ qt_add_executable(test_mainwindow test_mainwindow.cpp)
 target_link_libraries(test_mainwindow PRIVATE patchgui Qt6::Widgets Qt6::Test)
 add_test(NAME test_mainwindow COMMAND test_mainwindow)
 set_tests_properties(test_mainwindow PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The app deploy deliberately trims platforms/ down to qwindows.dll, but the line above
+# asks Qt for the *offscreen* platform. Without qoffscreen.dll beside the test executable
+# Qt cannot initialise, calls qFatal, and Windows reports __fastfail as 0xC0000409 -- a
+# crash with no output that looks nothing like the missing-plugin problem it actually is.
+# Stage the plugin from the Qt kit rather than hardcoding a path.
+if(TARGET Qt6::QOffscreenIntegrationPlugin)
+    add_custom_command(TARGET test_mainwindow POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+                "$<TARGET_FILE_DIR:test_mainwindow>/platforms"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "$<TARGET_FILE:Qt6::QOffscreenIntegrationPlugin>"
+                "$<TARGET_FILE_DIR:test_mainwindow>/platforms/"
+        VERBATIM)
+else()
+    message(WARNING
+        "Qt6::QOffscreenIntegrationPlugin not found; test_mainwindow will fail to start.")
+endif()
