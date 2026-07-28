@@ -76,6 +76,12 @@ inline const QVector<BuildDef> &knownBuilds()
               // the classifier resolves every packet to connection slot 0. REQUIRED until
               // the server implements the second world connection -- see the note below.
               { 0x39924F, QByteArray::fromHex("8B45F4"),     QByteArray::fromHex("33C090") },
+
+              // Inbound dispatcher (VA 0x799694). `cmp reg,1 / jnz` -> `cmp reg,-1 / jz`:
+              // the register holds 0..3 so the compare is never equal, the jump is never
+              // taken, and control falls through to the dispatch. Removes the "only handle
+              // this if it arrived on connection index 1" gate. See the note below.
+              { 0x398A94, QByteArray::fromHex("010F85"),     QByteArray::fromHex("FF0F84") },
           } },
         { "MoP 5.4.8.18414 (x64)", "Wow-64.exe", 20915760,
           {
@@ -122,40 +128,65 @@ inline const QVector<BuildDef> &knownBuilds()
               // consumer at 0x1405AE1F3 computes its own. There is no 5-byte flag-preserving
               // way to zero the register (`mov r8d,imm32` with REX is 6 bytes).
               { 0x5AD5DE, QByteArray::fromHex("448B442450"), QByteArray::fromHex("4531C09090") },
+
+              // Inbound dispatcher sub_1405AD020 (VA 0x1405AD568).
+              // `cmp ecx,1 / jnz` -> `cmp ecx,-1 / jz` at LABEL_62. ecx is the arrival slot
+              // index, 0..3, so the compare is never equal, the jump is never taken, and
+              // control falls through to the dispatch at 0x1405AD56F. See the note below.
+              { 0x5AC968, QByteArray::fromHex("010F85"),     QByteArray::fromHex("FF0F84") },
           } },
     };
     return builds;
 }
 
-// RETIRED 2026-07-28 -- deliberately NOT patched any more:
+// WHY BOTH CONNECTION-ROUTING SITES ARE PATCHED
 //
-//   x86 0x398A94 / x64 0x5AC968   inbound dispatcher sub_1405AD020: dropped the
-//                                 "connection index == 1" gate on incoming packets.
+// They are not grunt-login patches. Together they collapse MoP's secondary world
+// connection (the 4-slot array at netclient+34384 = 2 live x (live, pending)) because the
+// server does not implement SMSG_CONNECT_TO / CMSG_AUTH_CONTINUED_SESSION, so slot 1 never
+// exists. Both were briefly retired on 2026-07-28 to expose the real routing; both had to
+// come back. What that exercise established is recorded here so nobody repeats it.
 //
-// This is not a grunt-login patch. It masked the inbound half of MoP's secondary world
-// connection (the 4-slot array at +34384) because the server does not implement
-// SMSG_CONNECT_TO / CMSG_AUTH_CONTINUED_SESSION. Retired so real inbound routing is
-// observable while that server support is built.
+// OUTBOUND (sub_1405AE170). Retiring it broke a large slice of ordinary gameplay -- see
+// the site comment above for the opcode list. Bisected on both architectures: neither
+// site = broken, both = fixed, outbound alone = fixed.
 //
-// Retiring it is SAFE, and that is measured rather than assumed. The gate is not hardcoded:
-// sub_1405AA720 classifies the opcode into one of six bit-index formulas and returns
-// `(byte_140EDD120[v1>>3] >> (v1&7)) & 1`. A 0 return jumps straight to dispatch at
-// 0x1405AD56F and never consults the slot at all; only a 1 enters the slot scan and the
-// `v9 != 1` check. That bitmap is sparse -- in its first 64 bytes only indices 0, 12, 40,
-// 44, 51 and 57 have any bits set -- so very few opcodes are gated. Checked explicitly:
-//   SMSG_NAME_QUERY_RESPONSE 0x169B -> index 469 -> byte 58 bit 5 -> 0x00 -> NOT gated
-//   SMSG_DB_REPLY            0x103B -> index 365 -> byte 45 bit 5 -> 0x00 -> NOT gated
+// It is NOT a silent discard. Initialisation writes 0x0100 to netclient+34504, so slot 0's
+// "still connecting, queue it" flag is 0 and slot 1's is 1. Slot-1 traffic therefore goes
+// into sub_1405AE060 and is allocated as a HELDMESSAGE rather than hitting
+// sub_1405AB790(null, ...) and faulting. No eviction or bound exists on that path, so
+// without this patch queued packets accumulate for a connection that never arrives.
 //
-// The OUTBOUND site above is a different matter and must stay. Retiring it made every unit
-// in the world render as "Unknown". Confirmed by bisecting the two sites directly against
-// the client on both x86 and x64: neither = broken, both = fixed, outbound alone = fixed.
-// There is no tidier byte patch for the outbound side, because many mask branches converge
-// on `v9 = 1`; zeroing the input flag word is the single cleanest intervention.
+// There is no safe narrower encoding. A post-classification override does exist
+// (x64 0x1405AE2CC `movsxd rdi,ebp`, x86 0x799F29 `mov eax,edi`) and would cover every
+// consumer, but that join is also reached by explicit routing when a3 != 2 -- there is a
+// caller passing channel 1 deliberately -- so patching there would reroute traffic the
+// current patch leaves alone. Zeroing the opcode flag word affects only the a3 == 2
+// classifier path and is the correct intervention.
 //
-// The real fix for the outbound patch is to make slot 1 exist -- implement the second
-// connection server-side, at which point the patch is deleted rather than made prettier.
-// Do not restore the inbound gate to "fix" a routing fault without first proving end to end
-// that the secondary connection is established AND authenticated before the client routes
-// to it. Emitting SMSG_CONNECT_TO alone is not sufficient.
+// INBOUND (sub_1405AD020). The gate is a sparse bitmap lookup, not hardcoded logic:
+// sub_1405AA720 returns `(byte_140EDD120[v1>>3] >> (v1&7)) & 1`; a 0 jumps straight to
+// dispatch at 0x1405AD56F and never consults the slot, and only a 1 reaches the
+// `v9 != 1` check. Retiring it looked harmless -- SMSG_NAME_QUERY_RESPONSE 0x169B (idx
+// 469) and SMSG_DB_REPLY 0x103B (idx 365) are both clear -- but it is not:
+//   SMSG_ATTACKSTART        0x1A9E -> idx 534 -> GATED
+//   SMSG_ATTACKSTOP         0x12AF -> idx 411 -> GATED
+//   SMSG_QUERY_TIME_RESPONSE 0x100F -> idx 355 -> GATED
+// All three are sent in normal play (27 ATTACKSTART and 27 ATTACKSTOP in a single
+// observed session), so retiring the gate silently drops auto-attack state.
+//
+// Worse, the gate cannot be cleared even in principle. The six classifier branches map to
+// contiguous bit ranges 0-63, 64-95, 96-607, 608-735, 736-767, 768-1023, so the code reads
+// 128 bytes from 0x140EDD120 -- but only the first 88 bytes are bitmap. Bits 704-1023 read
+// the pointer array at 0x140EDD178, whose entries carry DIR64 relocations in a
+// DYNAMIC_BASE image. Those bytes therefore change with ASLR, and the gating decision for
+// roughly 320 opcode values is not stable across runs. Reachable examples: 0x1C40 -> bit
+// 704, 0x0444 -> bit 736, 0x0A40 -> bit 768.
+//
+// The real fix for both is to make slot 1 exist -- implement the second connection
+// server-side, at which point both patches are deleted rather than made prettier. Do not
+// retire either one again without first proving end to end that the secondary connection
+// is established AND authenticated before the client routes to it, and that inbound
+// packets arrive on the slot the client expects. Emitting SMSG_CONNECT_TO is not enough.
 
 } // namespace patcher
